@@ -1,0 +1,203 @@
+<meta name='viewport' content='width=device-width, initial-scale=1'/><!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport"
+content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Zombie Mobile</title>
+
+<style>
+html,body{
+  margin:0;
+  padding:0;
+  background:black;
+  overflow:hidden;
+  touch-action:none;
+}
+canvas{
+  display:block;
+  image-rendering:pixelated;
+}
+
+/* UI */
+.ui{
+  position:fixed;
+  bottom:15px;
+  width:100%;
+  display:flex;
+  justify-content:space-between;
+  padding:0 20px;
+}
+.group{display:flex;gap:12px;}
+.btn{
+  width:64px;
+  height:64px;
+  background:rgba(255,255,255,.15);
+  border:2px solid rgba(255,255,255,.4);
+  border-radius:12px;
+  color:white;
+  font-size:26px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+}
+</style>
+</head>
+
+<body>
+
+<canvas id="game"></canvas>
+
+<div class="ui">
+  <div class="group">
+    <div class="btn" id="left">◀</div>
+    <div class="btn" id="right">▶</div>
+  </div>
+  <div class="group">
+    <div class="btn" id="jump">⬆</div>
+    <div class="btn" id="shoot">🔥</div>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight - 140;
+ctx.imageSmoothingEnabled = false;
+
+const img = new Image();
+img.src = "sprites.png";
+
+/* ==== INPUT ==== */
+const key={l:0,r:0,j:0,s:0};
+["left","right","jump","shoot"].forEach(id=>{
+  const el=document.getElementById(id);
+  el.ontouchstart=()=>key[id[0]]=1;
+  el.ontouchend=()=>key[id[0]]=0;
+});
+
+/* ==== CAMERA ==== */
+let camX=0;
+
+/* ==== PLAYER ==== */
+const player={
+  x:100,y:0,vx:0,vy:0,
+  frame:0,t:0,
+  hp:100,ground:false,cd:0
+};
+
+/* ==== BULLETS ==== */
+const bullets=[];
+
+/* ==== ZOMBIES ==== */
+const zombies=[];
+for(let i=0;i<10;i++){
+  zombies.push({
+    x:500+i*180,y:0,
+    hp:3,f:0,dead:false,df:0
+  });
+}
+
+/* ==== UPDATE ==== */
+function update(){
+  player.vx=0;
+  if(key.l) player.vx=-4;
+  if(key.r) player.vx=4;
+
+  if(key.j && player.ground){
+    player.vy=-14; player.ground=false;
+  }
+
+  if(key.s && player.cd<=0){
+    bullets.push({x:player.x+40,y:player.y+40});
+    player.cd=15;
+  }
+  player.cd--;
+
+  player.vy+=0.8;
+  player.x+=player.vx;
+  player.y+=player.vy;
+
+  if(player.y>canvas.height-96){
+    player.y=canvas.height-96;
+    player.vy=0;
+    player.ground=true;
+  }
+
+  camX=player.x-150;
+
+  player.t++;
+  if(player.t>8){
+    player.frame=(player.frame+1)%4;
+    player.t=0;
+  }
+
+  bullets.forEach(b=>b.x+=10);
+
+  zombies.forEach(z=>{
+    if(z.dead){ z.df+=0.2; return; }
+    z.x-=1;
+    z.f=(z.f+0.1)%4;
+    if(Math.abs(player.x-z.x)<40) player.hp-=0.3;
+  });
+
+  bullets.forEach(b=>{
+    zombies.forEach(z=>{
+      if(!z.dead &&
+      b.x>z.x && b.x<z.x+32 &&
+      b.y>z.y && b.y<z.y+32){
+        z.hp--; b.x=99999;
+        if(z.hp<=0) z.dead=true;
+      }
+    });
+  });
+}
+
+/* ==== DRAW ==== */
+function draw(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+
+  /* BACKGROUND */
+  ctx.drawImage(
+    img,0,384,960,192,
+    -camX*0.3,canvas.height-240,960,240
+  );
+
+  /* PLAYER (верхний ряд) */
+  ctx.drawImage(
+    img,player.frame*32,0,32,32,
+    player.x-camX,player.y,96,96
+  );
+
+  /* BULLETS */
+  ctx.fillStyle="yellow";
+  bullets.forEach(b=>{
+    ctx.fillRect(b.x-camX,b.y,6,3);
+  });
+
+  /* ZOMBIES */
+  zombies.forEach(z=>{
+    let sy=z.dead?128:64;
+    let f=z.dead?Math.floor(z.df):Math.floor(z.f);
+    ctx.drawImage(
+      img,f*32,sy,32,32,
+      z.x-camX,z.y,96,96
+    );
+  });
+
+  /* HP */
+  ctx.fillStyle="red";
+  ctx.fillRect(20,20,200,16);
+  ctx.fillStyle="lime";
+  ctx.fillRect(20,20,200*(player.hp/100),16);
+}
+
+/* ==== LOOP ==== */
+function loop(){ update(); draw(); requestAnimationFrame(loop); }
+img.onload=loop;
+</script>
+
+</body>
+</html>
